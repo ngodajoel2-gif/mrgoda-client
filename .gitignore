@@ -1,0 +1,5 @@
+﻿node_modules/
+bin/
+dist/
+installer-output/
+.env

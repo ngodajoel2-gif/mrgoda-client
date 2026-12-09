@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MrGODA — Contrôle du client</title>
+</head>
+<body>
+  <h2>MrGODA Client</h2>
+
+  <p>
+    <a href="/downloads/MrGODA-Setup.exe" download="MrGODA-Setup.exe">
+      1. Télécharger et installer MrGODA-Setup.exe (Windows)
+    </a>
+  </p>
+
+  <p>
+    <button id="btnStart" type="button">2. Démarrer (70 % ressources)</button>
+    <button id="btnStop" type="button">Arrêter</button>
+  </p>
+
+  <p id="statusMsg"></p>
+
+  <div id="telemetryBox">
+    <p>Statut : <strong id="stStatus">stopped</strong></p>
+    <p>Cœurs CPU : <strong id="stThreads">0</strong> | RAM max : <strong id="stRam">0</strong> Mo</p>
+    <p>Hashrate : <strong id="stHash">0</strong> H/s</p>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('statusMsg');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const user = 'testUser1';
+
+    function sanitizeUserId(rawUser) {
+      const cleaned = String(rawUser || '')
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, '_');
+      return /^[a-zA-Z0-9_-]{3,64}$/.test(cleaned) ? cleaned : 'testUser1';
+    }
+
+    function buildValidProtocolUrl(rawUrl, action, rawUser) {
+      const safeUser = sanitizeUserId(rawUser);
+      const minValidExp = Math.floor(Date.now() / 1000) + 3600;
+
+      if (typeof rawUrl === 'string' && rawUrl.startsWith('mrgoda://')) {
+        try {
+          const parsed = new URL(rawUrl);
+          const hostAction =
+            parsed.hostname === 'start' || parsed.hostname === 'stop'
+              ? parsed.hostname
+              : action;
+          const urlUser = sanitizeUserId(parsed.searchParams.get('user') || safeUser);
+          const currentExp = parseInt(parsed.searchParams.get('exp') || '0', 10);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validExp =
+            Number.isFinite(currentExp) && currentExp > nowSec + 60
+              ? currentExp
+              : minValidExp;
+
+          parsed.hostname = hostAction;
+          parsed.searchParams.set('user', urlUser);
+          parsed.searchParams.set('exp', String(validExp));
+          return parsed.toString();
+        } catch {}
+      }
+
+      return `mrgoda://${action}?user=${encodeURIComponent(safeUser)}&exp=${minValidExp}`;
+    }
+
+    function openProtocolLink(url) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        if (a.parentNode) a.parentNode.removeChild(a);
+      }, 1000);
+    }
+
+    async function triggerProtocol(action) {
+      const safeAction = action === 'stop' ? 'stop' : 'start';
+      const safeUser = sanitizeUserId(user);
+      statusEl.textContent =
+        safeAction === 'start'
+          ? 'Ouverture du client local (démarrage)...'
+          : 'Ouverture du client local (arrêt)...';
+
+      let serverUrl = '';
+      try {
+        const res = await fetch(
+          `/api/launch-url?action=${encodeURIComponent(safeAction)}&user=${encodeURIComponent(safeUser)}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          serverUrl = data?.url || '';
+        }
+      } catch {}
+
+      const finalUrl = buildValidProtocolUrl(serverUrl, safeAction, safeUser);
+      openProtocolLink(finalUrl);
+
+      setTimeout(refreshStatus, 1500);
+      setTimeout(refreshStatus, 4000);
+    }
+
+    async function refreshStatus() {
+      const safeUser = sanitizeUserId(user);
+      try {
+        const res = await fetch(`/api/status?user=${encodeURIComponent(safeUser)}`, {
+          cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const st = data.status || 'stopped';
+        const threads = Number(data.threads) || 0;
+        const maxRamMb = Number(data.maxRamMb) || 0;
+        const hashrate = Number(data.hashrate) || 0;
+
+        document.getElementById('stStatus').textContent = st;
+        document.getElementById('stThreads').textContent = threads;
+        document.getElementById('stRam').textContent = maxRamMb;
+        document.getElementById('stHash').textContent = hashrate;
+
+        btnStart.disabled = st === 'running';
+        btnStop.disabled = st === 'stopped';
+      } catch {}
+    }
+
+    btnStart.addEventListener('click', () => triggerProtocol('start'));
+    btnStop.addEventListener('click', () => triggerProtocol('stop'));
+
+    setInterval(refreshStatus, 3000);
+    refreshStatus();
+  </script>
+</body>
+</html>
