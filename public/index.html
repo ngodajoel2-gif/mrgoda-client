@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Promos Supermarches en 1 Clic</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; padding: 16px; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    .ad-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 16px; min-height: 70px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #475569; }
+    .panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0 0 16px; color: #475569; font-size: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    button { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: #15803d; color: #fff; }
+    button.blue { background: #0369a1; }
+    input, select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px 12px; font-size: 14px; background: #fff; }
+    input.postal { width: 150px; text-transform: uppercase; }
+    input.q { flex: 1; min-width: 160px; }
+    .status { margin-top: 12px; font-size: 13px; font-weight: 600; color: #1e293b; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
+    .card img { width: 100%; height: 115px; object-fit: contain; margin-bottom: 8px; }
+    .merchant { font-size: 11px; font-weight: 800; color: #15803d; text-transform: uppercase; }
+    .name { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
+    .price { font-size: 18px; font-weight: 800; color: #b91c1c; }
+    .exp { font-size: 11px; color: #64748b; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- REMPLACE LE CONTENU CI-DESSOUS PAR TON SCRIPT BANNIERE HAUT (A-ADS / ADSTERRA) -->
+    <div class="ad-box" id="ad-top">Zone Publicitaire Haut</div>
+
+    <div class="panel">
+      <h1>Promotions Supermarches en 1 Clic</h1>
+      <p class="sub">Trouve instantanement les rabais en cours autour de ta region.</p>
+      <div class="row">
+        <button id="geoBtn" type="button">Promos autour de moi (1 clic)</button>
+        <input id="postal" class="postal" type="text" placeholder="Code postal" value="H2X1Y4" />
+        <input id="query" class="q" type="text" placeholder="Produit (ex. poulet, riz, lait)" />
+        <select id="merchantFilter">
+          <option value="">Tous les supermarches</option>
+        </select>
+        <button id="findBtn" class="blue" type="button">Afficher</button>
+      </div>
+      <div class="status" id="status">Pret — clique sur le bouton vert ou sur Afficher.</div>
+    </div>
+
+    <div class="grid" id="cards"></div>
+
+    <!-- REMPLACE LE CONTENU CI-DESSOUS PAR TON SCRIPT BANNIERE BAS (A-ADS / ADSTERRA) -->
+    <div class="ad-box" id="ad-bottom" style="margin-top: 16px;">Zone Publicitaire Bas</div>
+  </div>
+
+  <script>
+    const geoBtn = document.getElementById('geoBtn');
+    const findBtn = document.getElementById('findBtn');
+    const postalEl = document.getElementById('postal');
+    const queryEl = document.getElementById('query');
+    const filterEl = document.getElementById('merchantFilter');
+    const statusEl = document.getElementById('status');
+    const cardsEl = document.getElementById('cards');
+
+    let allItems = [];
+
+    function renderCards() {
+      const selected = filterEl.value;
+      const list = selected ? allItems.filter((i) => i.merchant === selected) : allItems;
+      if (!list.length) {
+        cardsEl.innerHTML = '';
+        statusEl.textContent = 'Aucune promotion trouvee pour ce filtre.';
+        return;
+      }
+      cardsEl.innerHTML = list.map((item) => `
+        <div class="card">
+          <div>
+            ${item.image ? `<img src="${item.image}" alt="" loading="lazy" />` : ''}
+            <div class="merchant">${item.merchant}</div>
+            <div class="name">${item.name}</div>
+          </div>
+          <div>
+            <div class="price">${item.price}</div>
+            ${item.validTo ? `<div class="exp">Jusqu'au ${item.validTo}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateMerchantFilter(items) {
+      const merchants = [...new Set(items.map((i) => i.merchant).filter(Boolean))].sort();
+      filterEl.innerHTML = '<option value="">Tous les supermarches</option>' +
+        merchants.map((m) => `<option value="${m}">${m}</option>`).join('');
+    }
+
+    async function loadPromos() {
+      const postal = (postalEl.value || 'H2X1Y4').trim().replace(/\s+/g, '');
+      const q = (queryEl.value || 'epicerie').trim();
+      statusEl.textContent = `Chargement des promos pour ${postal}...`;
+      cardsEl.innerHTML = '';
+      try {
+        const r = await fetch(`/api/promos?postal=${encodeURIComponent(postal)}&q=${encodeURIComponent(q)}`);
+        const data = await r.json();
+        allItems = data.items || [];
+        updateMerchantFilter(allItems);
+        statusEl.textContent = `${allItems.length} offres trouvees (${postal})`;
+        renderCards();
+      } catch {
+        statusEl.textContent = 'Erreur de chargement des promotions.';
+      }
+    }
+
+    geoBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Geolocalisation non disponible — saisis un code postal.';
+        return;
+      }
+      statusEl.textContent = 'Detection de la position...';
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const r = await fetch(`/api/reverse-geo?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+            const geo = await r.json();
+            if (geo.postcode) postalEl.value = geo.postcode;
+            statusEl.textContent = `Zone detectee : ${geo.city}${geo.postcode ? ' (' + geo.postcode + ')' : ''}`;
+            await loadPromos();
+          } catch {
+            statusEl.textContent = 'Position detectee, saisis un code postal si besoin.';
+          }
+        },
+        () => {
+          statusEl.textContent = 'Localisation refusee — entre ton code postal et clique sur Afficher.';
+        }
+      );
+    });
+
+    filterEl.addEventListener('change', renderCards);
+    findBtn.addEventListener('click', loadPromos);
+    loadPromos();
+  </script>
+</body>
+</html>
