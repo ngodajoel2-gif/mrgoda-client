@@ -64,11 +64,11 @@
       outline: none;
     }
     .search-input:focus {
-      border-color: #22c55e;
+      border-color: #ef4444;
     }
     .go-btn {
-      background: #22c55e;
-      color: #052e16;
+      background: #ef4444;
+      color: #ffffff;
       border: 0;
       border-radius: 10px;
       padding: 0 22px;
@@ -77,8 +77,7 @@
       cursor: pointer;
     }
     .go-btn:hover {
-      background: #16a34a;
-      color: #ffffff;
+      background: #dc2626;
     }
     .meta-bar {
       display: flex;
@@ -116,8 +115,8 @@
       text-transform: uppercase;
     }
     .winner {
-      background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(16, 185, 129, 0.06));
-      border: 1px solid #22c55e;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(15, 23, 42, 0.9));
+      border: 1px solid #ef4444;
       border-radius: 12px;
       padding: 16px;
       margin-bottom: 18px;
@@ -131,7 +130,7 @@
       font-size: 11px;
       font-weight: 800;
       text-transform: uppercase;
-      color: #4ade80;
+      color: #f87171;
       letter-spacing: 0.05em;
     }
     .winner-title {
@@ -143,10 +142,21 @@
       font-size: 13px;
       color: #cbd5e1;
     }
-    .winner-price {
+    .price-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .old-price {
+      font-size: 13px;
+      color: #94a3b8;
+      text-decoration: line-through;
+    }
+    .promo-price-lg {
       font-size: 26px;
       font-weight: 900;
-      color: #4ade80;
+      color: #ef4444;
     }
     .list {
       display: flex;
@@ -164,7 +174,7 @@
       gap: 12px;
     }
     .row-card.best {
-      border-color: #22c55e;
+      border-color: #ef4444;
     }
     .row-left {
       display: flex;
@@ -206,10 +216,17 @@
       gap: 12px;
       flex-shrink: 0;
     }
-    .price-val {
+    .old-price-sm {
+      font-size: 12px;
+      color: #94a3b8;
+      text-decoration: line-through;
+      text-align: right;
+    }
+    .promo-price {
       font-size: 18px;
-      font-weight: 800;
-      color: #4ade80;
+      font-weight: 900;
+      color: #ef4444;
+      text-align: right;
     }
     .link-btn {
       background: #1e293b;
@@ -220,9 +237,11 @@
       font-size: 12px;
       font-weight: 700;
       border: 1px solid #334155;
+      white-space: nowrap;
     }
     .link-btn:hover {
-      background: #334155;
+      background: #ef4444;
+      border-color: #ef4444;
     }
     .fallback {
       background: #111827;
@@ -236,8 +255,8 @@
       margin: 8px 6px 0;
       padding: 10px 14px;
       border-radius: 8px;
-      background: #22c55e;
-      color: #052e16;
+      background: #ef4444;
+      color: #ffffff;
       font-weight: 800;
       text-decoration: none;
       font-size: 13px;
@@ -251,7 +270,7 @@
 
     <div class="box">
       <h1>Comparateur Express</h1>
-      <p class="sub">Tape un produit (ex. poulet) — vois quel supermarche le vend le moins cher aujourd'hui.</p>
+      <p class="sub">Tape un produit (ex. poulet) — compare le prix normal et le rabais en rouge chez le commercant.</p>
       <form class="search-row" id="searchForm">
         <input
           id="productInput"
@@ -340,13 +359,16 @@
         winnerBox.innerHTML = `
           <div class="winner">
             <div>
-              <div class="winner-tag">Le moins cher aujourd'hui</div>
+              <div class="winner-tag">Meilleur prix aujourd'hui</div>
               <div class="winner-title">${escapeHtml(best.name)}</div>
-              <div class="winner-store">Supermarche : <strong>${escapeHtml(best.merchant)}</strong></div>
+              <div class="winner-store">Commercant : <strong>${escapeHtml(best.merchant)}</strong></div>
             </div>
             <div style="display:flex; align-items:center; gap:14px;">
-              <div class="winner-price">${escapeHtml(best.price)}</div>
-              <a class="link-btn" href="${escapeHtml(best.url)}" target="_blank" rel="noopener noreferrer">Voir →</a>
+              <div class="price-stack">
+                ${best.regularPrice ? `<span class="old-price">Prix normal : ${escapeHtml(best.regularPrice)}</span>` : ''}
+                <span class="promo-price-lg">${escapeHtml(best.promoPrice)}</span>
+              </div>
+              <a class="link-btn" href="${escapeHtml(best.url)}" target="_blank" rel="noopener noreferrer">Voir chez ${escapeHtml(best.merchant)} →</a>
             </div>
           </div>`;
 
@@ -361,7 +383,10 @@
               </div>
             </div>
             <div class="row-right">
-              <div class="price-val">${escapeHtml(item.price)}</div>
+              <div>
+                ${item.regularPrice ? `<div class="old-price-sm">Normal : ${escapeHtml(item.regularPrice)}</div>` : ''}
+                <div class="promo-price">${escapeHtml(item.promoPrice)}</div>
+              </div>
               <a class="link-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Voir →</a>
             </div>
           </div>

@@ -20,12 +20,40 @@ function detectLocale(postal, countryCode) {
   return null;
 }
 
+function formatPrice(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    return `${val.toFixed(2).replace('.', ',')} $`;
+  }
+  const s = String(val).trim();
+  if (!s) return '';
+  return /\$/i.test(s) ? s : `${s} $`;
+}
+
 function parsePriceValue(rawPrice) {
   if (typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice > 0) return rawPrice;
   const match = String(rawPrice || '').replace(',', '.').match(/(\d+(?:\.\d{1,2})?)/);
   if (!match) return Number.POSITIVE_INFINITY;
   const val = Number(match[1]);
   return Number.isFinite(val) && val > 0 ? val : Number.POSITIVE_INFINITY;
+}
+
+function buildMerchantDirectUrl(merchant, productName) {
+  const m = String(merchant || '').toLowerCase();
+  const q = encodeURIComponent(String(productName || '').trim());
+
+  if (m.includes('super c')) return `https://www.superc.ca/recherche?filter=${q}`;
+  if (m.includes('maxi')) return `https://www.maxi.ca/search?search-bar=${q}`;
+  if (m.includes('iga')) return `https://www.iga.net/fr/search?q=${q}`;
+  if (m.includes('metro')) return `https://www.metro.ca/epicerie-en-ligne/recherche?filter=${q}`;
+  if (m.includes('walmart')) return `https://www.walmart.ca/search?q=${q}`;
+  if (m.includes('costco')) return `https://www.costco.ca/CatalogSearch?keyword=${q}`;
+  if (m.includes('provigo')) return `https://www.provigo.ca/search?search-bar=${q}`;
+  if (m.includes('jean coutu')) return `https://www.jeancoutu.com/recherche/?q=${q}`;
+  if (m.includes('pharmaprix')) return `https://www.pharmaprix.ca/Shop/search?q=${q}`;
+
+  const siteQuery = encodeURIComponent(`${merchant || ''} ${productName || ''}`.trim());
+  return `https://www.google.com/search?q=${siteQuery}`;
 }
 
 app.get('/api/reverse-geo', async (req, res) => {
@@ -83,25 +111,36 @@ app.get('/api/promos', async (req, res) => {
     for (const it of (data.items || [])) {
       const name = it.name || 'Article en promotion';
       const merchant = it.merchant_name || 'Supermarche';
-      const rawPriceText = it.current_price ? `${it.current_price} $` : (it.pre_price_text || 'Voir prix');
-      const numericPrice = parsePriceValue(it.current_price ?? it.pre_price_text);
-      const key = `${merchant}-${name}-${rawPriceText}`;
+
+      const promoRaw = it.current_price ?? it.pre_price_text ?? '';
+      const promoPrice = formatPrice(promoRaw) || 'En rabais';
+      const numericPrice = parsePriceValue(promoRaw);
+
+      const rawRegular = it.orig_price ?? it.original_price ?? it.was_price ?? it.regular_price ?? it.post_price_text ?? '';
+      const regularNumeric = parsePriceValue(rawRegular);
+      let regularPrice = formatPrice(rawRegular);
+
+      if (regularPrice && Number.isFinite(numericPrice) && Number.isFinite(regularNumeric) && regularNumeric <= numericPrice) {
+        regularPrice = '';
+      }
+
+      const key = `${merchant}-${name}-${promoPrice}`;
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const directUrl = it.item_url
-        || (it.flyer_id && it.id
-            ? `https://flipp.com/item/${encodeURIComponent(it.id)}-${encodeURIComponent(name)}`
-            : `https://www.google.com/search?q=${encodeURIComponent(`${merchant} ${name} circulaire`)}`);
+      const directMerchantUrl = (it.item_url && !String(it.item_url).includes('flipp.com'))
+        ? it.item_url
+        : buildMerchantDirectUrl(merchant, name);
 
       items.push({
         name,
         merchant,
-        price: rawPriceText,
+        promoPrice,
+        regularPrice,
         numericPrice,
         validTo: it.valid_to ? String(it.valid_to).slice(0, 10) : '',
         image: it.clean_image_url || it.clipping_image_url || '',
-        url: directUrl
+        url: directMerchantUrl
       });
     }
 
