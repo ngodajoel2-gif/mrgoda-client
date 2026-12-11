@@ -3,142 +3,392 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Promos Supermarches en 1 Clic</title>
+  <title>Comparateur Express — Moins Cher Aujourd'hui</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; padding: 16px; }
-    .wrap { max-width: 1020px; margin: 0 auto; }
-    .ad-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 16px; min-height: 70px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #475569; }
-    .panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    .sub { margin: 0 0 16px; color: #475569; font-size: 14px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; }
-    button, .btn-link { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: #15803d; color: #fff; text-decoration: none; display: inline-block; text-align: center; }
-    button.blue, .btn-link.blue { background: #0369a1; }
-    input, select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px 12px; font-size: 14px; background: #fff; }
-    input.postal { width: 150px; text-transform: uppercase; }
-    input.q { flex: 1; min-width: 160px; }
-    .status { margin-top: 12px; font-size: 13px; font-weight: 600; color: #1e293b; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
-    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
-    .card img { width: 100%; height: 115px; object-fit: contain; margin-bottom: 8px; }
-    .merchant { font-size: 11px; font-weight: 800; color: #15803d; text-transform: uppercase; }
-    .name { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
-    .price { font-size: 18px; font-weight: 800; color: #b91c1c; }
-    .exp { font-size: 11px; color: #64748b; margin: 4px 0 10px; }
-    .offer-btn { display: block; width: 100%; padding: 9px 10px; font-size: 13px; font-weight: 700; border-radius: 6px; background: #0f172a; color: #ffffff; text-decoration: none; text-align: center; }
-    .offer-btn:hover { background: #1e293b; }
-    .fallback-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; text-align: center; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #090d16;
+      color: #f8fafc;
+      padding: 18px;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .ad-slot {
+      background: #111827;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 12px;
+      margin-bottom: 18px;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .box {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0 0 16px;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+    .search-input {
+      flex: 1;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 16px;
+      color: #ffffff;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: #22c55e;
+    }
+    .go-btn {
+      background: #22c55e;
+      color: #052e16;
+      border: 0;
+      border-radius: 10px;
+      padding: 0 22px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .go-btn:hover {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .zone-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .zone-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .zone-input {
+      width: 96px;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      color: #f8fafc;
+      text-transform: uppercase;
+    }
+    .winner {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(16, 185, 129, 0.06));
+      border: 1px solid #22c55e;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .winner-tag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #4ade80;
+      letter-spacing: 0.05em;
+    }
+    .winner-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 4px 0;
+    }
+    .winner-store {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .winner-price {
+      font-size: 26px;
+      font-weight: 900;
+      color: #4ade80;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .row-card.best {
+      border-color: #22c55e;
+    }
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .row-left img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .store-badge {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #38bdf8;
+    }
+    .item-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 440px;
+    }
+    .item-exp {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .price-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+    .link-btn {
+      background: #1e293b;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid #334155;
+    }
+    .link-btn:hover {
+      background: #334155;
+    }
+    .fallback {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+    }
+    .fallback a {
+      display: inline-block;
+      margin: 8px 6px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #22c55e;
+      color: #052e16;
+      font-weight: 800;
+      text-decoration: none;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="ad-box" id="ad-top">Zone Publicitaire Haut</div>
+    <!-- BANNIERE HAUT : COLLE TON CODE A-ADS OU ADSTERRA ICI -->
+    <div class="ad-slot" id="ad-top">Emplacement Publicitaire Haut</div>
 
-    <div class="panel">
-      <h1>Promotions Supermarches en 1 Clic</h1>
-      <p class="sub">Trouve les rabais en cours autour de ta region et ouvre directement l'offre.</p>
-      <div class="row">
-        <button id="geoBtn" type="button">Promos autour de moi (1 clic)</button>
-        <input id="postal" class="postal" type="text" placeholder="Code postal" value="H2X1Y4" />
-        <input id="query" class="q" type="text" placeholder="Produit (ex. poulet, riz, lait)" />
-        <select id="merchantFilter">
-          <option value="">Tous les supermarches</option>
-        </select>
-        <button id="findBtn" class="blue" type="button">Afficher</button>
+    <div class="box">
+      <h1>Comparateur Express</h1>
+      <p class="sub">Tape un produit (ex. poulet) — vois quel supermarche le vend le moins cher aujourd'hui.</p>
+      <form class="search-row" id="searchForm">
+        <input
+          id="productInput"
+          class="search-input"
+          type="text"
+          value="poulet"
+          placeholder="Tape un produit : poulet, lait, riz, oeufs..."
+          autocomplete="off"
+        />
+        <button class="go-btn" type="submit">Comparer</button>
+      </form>
+      <div class="meta-bar">
+        <span id="statusText">Zone active : H2X1Y4</span>
+        <div class="zone-controls">
+          <button id="locBtn" class="zone-btn" type="button">Ma position</button>
+          <input id="postalInput" class="zone-input" type="text" value="H2X1Y4" aria-label="Code postal" />
+        </div>
       </div>
-      <div class="status" id="status">Pret — clique sur le bouton vert ou sur Afficher.</div>
     </div>
 
-    <div id="output"></div>
+    <div id="winnerBox"></div>
+    <div id="resultsBox"></div>
 
-    <div class="ad-box" id="ad-bottom" style="margin-top: 16px;">Zone Publicitaire Bas</div>
+    <!-- BANNIERE BAS : COLLE TON CODE A-ADS OU ADSTERRA ICI -->
+    <div class="ad-slot" id="ad-bottom" style="margin-top: 18px;">Emplacement Publicitaire Bas</div>
   </div>
 
   <script>
-    const geoBtn = document.getElementById('geoBtn');
-    const findBtn = document.getElementById('findBtn');
-    const postalEl = document.getElementById('postal');
-    const queryEl = document.getElementById('query');
-    const filterEl = document.getElementById('merchantFilter');
-    const statusEl = document.getElementById('status');
-    const outputEl = document.getElementById('output');
+    const form = document.getElementById('searchForm');
+    const productInput = document.getElementById('productInput');
+    const postalInput = document.getElementById('postalInput');
+    const locBtn = document.getElementById('locBtn');
+    const statusText = document.getElementById('statusText');
+    const winnerBox = document.getElementById('winnerBox');
+    const resultsBox = document.getElementById('resultsBox');
 
-    let allItems = [];
     let detectedCity = '';
     let detectedCountry = '';
+    let debounceTimer = null;
 
-    function renderCards() {
-      const selected = filterEl.value;
-      const list = selected ? allItems.filter((i) => i.merchant === selected) : allItems;
-      if (!list.length) {
-        outputEl.innerHTML = '';
-        statusEl.textContent = 'Aucune promotion trouvee pour ce filtre.';
-        return;
-      }
-      outputEl.innerHTML = `<div class="grid">${list.map((item) => `
-        <div class="card">
-          <div>
-            ${item.image ? `<img src="${item.image}" alt="" loading="lazy" />` : ''}
-            <div class="merchant">${item.merchant}</div>
-            <div class="name">${item.name}</div>
-          </div>
-          <div>
-            <div class="price">${item.price}</div>
-            <div class="exp">${item.validTo ? `Jusqu'au ${item.validTo}` : 'Offre en cours'}</div>
-            <a class="offer-btn" href="${item.url}" target="_blank" rel="noopener noreferrer">Voir la promo →</a>
-          </div>
-        </div>
-      `).join('')}</div>`;
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
 
-    function updateMerchantFilter(items) {
-      const merchants = [...new Set(items.map((i) => i.merchant).filter(Boolean))].sort();
-      filterEl.innerHTML = '<option value="">Tous les supermarches</option>' +
-        merchants.map((m) => `<option value="${m}">${m}</option>`).join('');
-    }
+    async function runCompare() {
+      const q = (productInput.value || 'poulet').trim();
+      const postal = (postalInput.value || 'H2X1Y4').trim().replace(/\s+/g, '');
+      if (!q) return;
 
-    async function loadPromos() {
-      const postal = (postalEl.value || 'H2X1Y4').trim().replace(/\s+/g, '');
-      const q = (queryEl.value || '').trim();
-      statusEl.textContent = `Recherche des promos pour ${detectedCity || postal}...`;
-      outputEl.innerHTML = '';
+      statusText.textContent = `Recherche "${q}" autour de ${detectedCity || postal}...`;
+      winnerBox.innerHTML = '';
+      resultsBox.innerHTML = '';
+
       try {
-        const params = new URLSearchParams({ postal, q, city: detectedCity, country: detectedCountry });
+        const params = new URLSearchParams({
+          q,
+          postal,
+          city: detectedCity,
+          country: detectedCountry
+        });
         const r = await fetch(`/api/promos?${params.toString()}`);
         const data = await r.json();
 
         if (data.supportedDirect === false) {
-          allItems = [];
-          updateMerchantFilter([]);
-          statusEl.textContent = `Region detectee : ${data.region} (hors flux direct Amerique du Nord)`;
-          outputEl.innerHTML = `
-            <div class="fallback-box">
-              <p><strong>Les circulaires directes integrees couvrent le Canada et les Etats-Unis.</strong></p>
-              <p>Pour <strong>${data.region}</strong>, ouvre directement les promotions locales et les supermarches autour de toi :</p>
-              <div class="row" style="justify-content:center; margin-top:12px;">
-                <a class="btn-link" href="${data.fallbackSearchUrl}" target="_blank" rel="noopener noreferrer">Voir les promos supermarches a ${data.region} →</a>
-                <a class="btn-link blue" href="${data.mapsSearchUrl}" target="_blank" rel="noopener noreferrer">Supermarches ouverts autour de moi →</a>
-              </div>
+          statusText.textContent = `Zone : ${data.region}`;
+          resultsBox.innerHTML = `
+            <div class="fallback">
+              <div><strong>Recherche directe disponible pour "${escapeHtml(q)}" a ${escapeHtml(data.region)} :</strong></div>
+              <a href="${escapeHtml(data.fallbackSearchUrl)}" target="_blank" rel="noopener noreferrer">Voir promos "${escapeHtml(q)}"</a>
+              <a href="${escapeHtml(data.mapsSearchUrl)}" target="_blank" rel="noopener noreferrer">Supermarches a proximite</a>
             </div>`;
           return;
         }
 
-        allItems = data.items || [];
-        updateMerchantFilter(allItems);
-        statusEl.textContent = `${allItems.length} offres trouvees (${detectedCity || postal})`;
-        renderCards();
+        const items = data.items || [];
+        if (!items.length) {
+          statusText.textContent = `Aucun resultat pour "${q}" (${postal})`;
+          return;
+        }
+
+        statusText.textContent = `${items.length} offres classees du moins cher au plus cher (${detectedCity || postal})`;
+
+        const best = data.cheapest || items[0];
+        winnerBox.innerHTML = `
+          <div class="winner">
+            <div>
+              <div class="winner-tag">Le moins cher aujourd'hui</div>
+              <div class="winner-title">${escapeHtml(best.name)}</div>
+              <div class="winner-store">Supermarche : <strong>${escapeHtml(best.merchant)}</strong></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div class="winner-price">${escapeHtml(best.price)}</div>
+              <a class="link-btn" href="${escapeHtml(best.url)}" target="_blank" rel="noopener noreferrer">Voir →</a>
+            </div>
+          </div>`;
+
+        resultsBox.innerHTML = `<div class="list">${items.map((item, idx) => `
+          <div class="row-card ${idx === 0 ? 'best' : ''}">
+            <div class="row-left">
+              ${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" />` : ''}
+              <div style="min-width:0;">
+                <div class="store-badge">${escapeHtml(item.merchant)}</div>
+                <div class="item-name">${escapeHtml(item.name)}</div>
+                ${item.validTo ? `<div class="item-exp">Jusqu'au ${escapeHtml(item.validTo)}</div>` : ''}
+              </div>
+            </div>
+            <div class="row-right">
+              <div class="price-val">${escapeHtml(item.price)}</div>
+              <a class="link-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Voir →</a>
+            </div>
+          </div>
+        `).join('')}</div>`;
       } catch {
-        statusEl.textContent = 'Erreur de chargement des promotions.';
+        statusText.textContent = 'Erreur de connexion au serveur.';
       }
     }
 
-    geoBtn.addEventListener('click', () => {
-      if (!navigator.geolocation) {
-        statusEl.textContent = 'Geolocalisation non disponible — saisis un code postal.';
-        return;
-      }
-      statusEl.textContent = 'Detection de la position...';
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runCompare();
+    });
+
+    productInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(runCompare, 450);
+    });
+
+    postalInput.addEventListener('change', () => {
+      detectedCountry = '';
+      runCompare();
+    });
+
+    locBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      statusText.textContent = 'Detection de la position...';
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           try {
@@ -146,25 +396,19 @@
             const geo = await r.json();
             detectedCity = geo.city || '';
             detectedCountry = geo.country || '';
-            if (geo.postcode) postalEl.value = geo.postcode;
-            statusEl.textContent = `Zone detectee : ${detectedCity}${geo.postcode ? ' (' + geo.postcode + ')' : ''}`;
-            await loadPromos();
+            if (geo.postcode) postalInput.value = geo.postcode;
+            runCompare();
           } catch {
-            statusEl.textContent = 'Position detectee, saisis un code postal si besoin.';
+            statusText.textContent = 'Impossible de lire la position.';
           }
         },
         () => {
-          statusEl.textContent = 'Localisation refusee — entre ton code postal et clique sur Afficher.';
+          statusText.textContent = 'Position refusee — saisis un code postal.';
         }
       );
     });
 
-    filterEl.addEventListener('change', renderCards);
-    findBtn.addEventListener('click', () => {
-      detectedCountry = '';
-      loadPromos();
-    });
-    loadPromos();
+    runCompare();
   </script>
 </body>
 </html>
