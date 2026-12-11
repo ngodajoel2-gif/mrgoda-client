@@ -38,22 +38,60 @@ function parsePriceValue(rawPrice) {
   return Number.isFinite(val) && val > 0 ? val : Number.POSITIVE_INFINITY;
 }
 
-function buildMerchantDirectUrl(merchant, productName) {
-  const m = String(merchant || '').toLowerCase();
+function isDirectProductLink(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return false;
+  try {
+    const u = new URL(urlStr);
+    if (!['http:', 'https:'].includes(u.protocol)) return false;
+    const host = u.hostname.toLowerCase();
+    if (host.includes('google.') || host.includes('bing.') || host.includes('yahoo.')) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildMerchantProductUrl(merchant, productName, itemUrl) {
+  if (isDirectProductLink(itemUrl)) {
+    return itemUrl;
+  }
+
+  const m = String(merchant || '').toLowerCase().trim();
   const q = encodeURIComponent(String(productName || '').trim());
 
-  if (m.includes('super c')) return `https://www.superc.ca/recherche?filter=${q}`;
-  if (m.includes('maxi')) return `https://www.maxi.ca/search?search-bar=${q}`;
-  if (m.includes('iga')) return `https://www.iga.net/fr/search?q=${q}`;
-  if (m.includes('metro')) return `https://www.metro.ca/epicerie-en-ligne/recherche?filter=${q}`;
-  if (m.includes('walmart')) return `https://www.walmart.ca/search?q=${q}`;
-  if (m.includes('costco')) return `https://www.costco.ca/CatalogSearch?keyword=${q}`;
-  if (m.includes('provigo')) return `https://www.provigo.ca/search?search-bar=${q}`;
-  if (m.includes('jean coutu')) return `https://www.jeancoutu.com/recherche/?q=${q}`;
-  if (m.includes('pharmaprix')) return `https://www.pharmaprix.ca/Shop/search?q=${q}`;
+  const knownRoutes = [
+    { match: 'super c', url: `https://www.superc.ca/recherche?filter=${q}` },
+    { match: 'maxi', url: `https://www.maxi.ca/search?search-bar=${q}` },
+    { match: 'iga', url: `https://www.iga.net/fr/search?q=${q}` },
+    { match: 'metro', url: `https://www.metro.ca/epicerie-en-ligne/recherche?filter=${q}` },
+    { match: 'walmart', url: `https://www.walmart.ca/search?q=${q}` },
+    { match: 'costco', url: `https://www.costco.ca/CatalogSearch?keyword=${q}` },
+    { match: 'provigo', url: `https://www.provigo.ca/search?search-bar=${q}` },
+    { match: 'jean coutu', url: `https://www.jeancoutu.com/recherche/?q=${q}` },
+    { match: 'pharmaprix', url: `https://www.pharmaprix.ca/Shop/search?q=${q}` },
+    { match: 'loblaws', url: `https://www.loblaws.ca/search?search-bar=${q}` },
+    { match: 'no frills', url: `https://www.nofrills.ca/search?search-bar=${q}` },
+    { match: 'sobeys', url: `https://www.sobeys.com/?s=${q}` },
+    { match: 'safeway', url: `https://www.safeway.ca/search?q=${q}` },
+    { match: 'target', url: `https://www.target.com/s?searchTerm=${q}` },
+    { match: 'kroger', url: `https://www.kroger.com/search?query=${q}` }
+  ];
 
-  const siteQuery = encodeURIComponent(`${merchant || ''} ${productName || ''}`.trim());
-  return `https://www.google.com/search?q=${siteQuery}`;
+  for (const route of knownRoutes) {
+    if (m.includes(route.match)) {
+      return route.url;
+    }
+  }
+
+  const slugDomain = m
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+
+  if (slugDomain) {
+    return `https://www.${slugDomain}.com/search?q=${q}`;
+  }
+
+  return `https://www.superc.ca/recherche?filter=${q}`;
 }
 
 app.get('/api/reverse-geo', async (req, res) => {
@@ -94,8 +132,8 @@ app.get('/api/promos', async (req, res) => {
       region: locationLabel,
       count: 0,
       items: [],
-      fallbackSearchUrl: `https://www.google.com/search?q=${encodeURIComponent(`${q} promotion supermarche ${locationLabel}`)}`,
-      mapsSearchUrl: `https://www.google.com/maps/search/${encodeURIComponent(`supermarche ${locationLabel}`)}`
+      fallbackSearchUrl: `https://www.superc.ca/recherche?filter=${encodeURIComponent(q)}`,
+      mapsSearchUrl: `https://www.openstreetmap.org/search?query=${encodeURIComponent(`supermarket ${locationLabel}`)}`
     });
   }
 
@@ -128,9 +166,7 @@ app.get('/api/promos', async (req, res) => {
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const directMerchantUrl = (it.item_url && !String(it.item_url).includes('flipp.com'))
-        ? it.item_url
-        : buildMerchantDirectUrl(merchant, name);
+      const productUrl = buildMerchantProductUrl(merchant, name, it.item_url || it.url || '');
 
       items.push({
         name,
@@ -140,7 +176,7 @@ app.get('/api/promos', async (req, res) => {
         numericPrice,
         validTo: it.valid_to ? String(it.valid_to).slice(0, 10) : '',
         image: it.clean_image_url || it.clipping_image_url || '',
-        url: directMerchantUrl
+        url: productUrl
       });
     }
 
