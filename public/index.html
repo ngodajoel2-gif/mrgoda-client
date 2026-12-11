@@ -13,29 +13,31 @@
     h1 { margin: 0 0 6px; font-size: 22px; }
     .sub { margin: 0 0 16px; color: #475569; font-size: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; }
-    button { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: #15803d; color: #fff; }
-    button.blue { background: #0369a1; }
+    button, .btn-link { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: #15803d; color: #fff; text-decoration: none; display: inline-block; text-align: center; }
+    button.blue, .btn-link.blue { background: #0369a1; }
     input, select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px 12px; font-size: 14px; background: #fff; }
     input.postal { width: 150px; text-transform: uppercase; }
     input.q { flex: 1; min-width: 160px; }
     .status { margin-top: 12px; font-size: 13px; font-weight: 600; color: #1e293b; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
     .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
     .card img { width: 100%; height: 115px; object-fit: contain; margin-bottom: 8px; }
     .merchant { font-size: 11px; font-weight: 800; color: #15803d; text-transform: uppercase; }
     .name { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
     .price { font-size: 18px; font-weight: 800; color: #b91c1c; }
-    .exp { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .exp { font-size: 11px; color: #64748b; margin: 4px 0 10px; }
+    .offer-btn { display: block; width: 100%; padding: 9px 10px; font-size: 13px; font-weight: 700; border-radius: 6px; background: #0f172a; color: #ffffff; text-decoration: none; text-align: center; }
+    .offer-btn:hover { background: #1e293b; }
+    .fallback-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; text-align: center; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- REMPLACE LE CONTENU CI-DESSOUS PAR TON SCRIPT BANNIERE HAUT (A-ADS / ADSTERRA) -->
     <div class="ad-box" id="ad-top">Zone Publicitaire Haut</div>
 
     <div class="panel">
       <h1>Promotions Supermarches en 1 Clic</h1>
-      <p class="sub">Trouve instantanement les rabais en cours autour de ta region.</p>
+      <p class="sub">Trouve les rabais en cours autour de ta region et ouvre directement l'offre.</p>
       <div class="row">
         <button id="geoBtn" type="button">Promos autour de moi (1 clic)</button>
         <input id="postal" class="postal" type="text" placeholder="Code postal" value="H2X1Y4" />
@@ -48,9 +50,8 @@
       <div class="status" id="status">Pret — clique sur le bouton vert ou sur Afficher.</div>
     </div>
 
-    <div class="grid" id="cards"></div>
+    <div id="output"></div>
 
-    <!-- REMPLACE LE CONTENU CI-DESSOUS PAR TON SCRIPT BANNIERE BAS (A-ADS / ADSTERRA) -->
     <div class="ad-box" id="ad-bottom" style="margin-top: 16px;">Zone Publicitaire Bas</div>
   </div>
 
@@ -61,19 +62,21 @@
     const queryEl = document.getElementById('query');
     const filterEl = document.getElementById('merchantFilter');
     const statusEl = document.getElementById('status');
-    const cardsEl = document.getElementById('cards');
+    const outputEl = document.getElementById('output');
 
     let allItems = [];
+    let detectedCity = '';
+    let detectedCountry = '';
 
     function renderCards() {
       const selected = filterEl.value;
       const list = selected ? allItems.filter((i) => i.merchant === selected) : allItems;
       if (!list.length) {
-        cardsEl.innerHTML = '';
+        outputEl.innerHTML = '';
         statusEl.textContent = 'Aucune promotion trouvee pour ce filtre.';
         return;
       }
-      cardsEl.innerHTML = list.map((item) => `
+      outputEl.innerHTML = `<div class="grid">${list.map((item) => `
         <div class="card">
           <div>
             ${item.image ? `<img src="${item.image}" alt="" loading="lazy" />` : ''}
@@ -82,10 +85,11 @@
           </div>
           <div>
             <div class="price">${item.price}</div>
-            ${item.validTo ? `<div class="exp">Jusqu'au ${item.validTo}</div>` : ''}
+            <div class="exp">${item.validTo ? `Jusqu'au ${item.validTo}` : 'Offre en cours'}</div>
+            <a class="offer-btn" href="${item.url}" target="_blank" rel="noopener noreferrer">Voir la promo →</a>
           </div>
         </div>
-      `).join('');
+      `).join('')}</div>`;
     }
 
     function updateMerchantFilter(items) {
@@ -96,15 +100,33 @@
 
     async function loadPromos() {
       const postal = (postalEl.value || 'H2X1Y4').trim().replace(/\s+/g, '');
-      const q = (queryEl.value || 'epicerie').trim();
-      statusEl.textContent = `Chargement des promos pour ${postal}...`;
-      cardsEl.innerHTML = '';
+      const q = (queryEl.value || '').trim();
+      statusEl.textContent = `Recherche des promos pour ${detectedCity || postal}...`;
+      outputEl.innerHTML = '';
       try {
-        const r = await fetch(`/api/promos?postal=${encodeURIComponent(postal)}&q=${encodeURIComponent(q)}`);
+        const params = new URLSearchParams({ postal, q, city: detectedCity, country: detectedCountry });
+        const r = await fetch(`/api/promos?${params.toString()}`);
         const data = await r.json();
+
+        if (data.supportedDirect === false) {
+          allItems = [];
+          updateMerchantFilter([]);
+          statusEl.textContent = `Region detectee : ${data.region} (hors flux direct Amerique du Nord)`;
+          outputEl.innerHTML = `
+            <div class="fallback-box">
+              <p><strong>Les circulaires directes integrees couvrent le Canada et les Etats-Unis.</strong></p>
+              <p>Pour <strong>${data.region}</strong>, ouvre directement les promotions locales et les supermarches autour de toi :</p>
+              <div class="row" style="justify-content:center; margin-top:12px;">
+                <a class="btn-link" href="${data.fallbackSearchUrl}" target="_blank" rel="noopener noreferrer">Voir les promos supermarches a ${data.region} →</a>
+                <a class="btn-link blue" href="${data.mapsSearchUrl}" target="_blank" rel="noopener noreferrer">Supermarches ouverts autour de moi →</a>
+              </div>
+            </div>`;
+          return;
+        }
+
         allItems = data.items || [];
         updateMerchantFilter(allItems);
-        statusEl.textContent = `${allItems.length} offres trouvees (${postal})`;
+        statusEl.textContent = `${allItems.length} offres trouvees (${detectedCity || postal})`;
         renderCards();
       } catch {
         statusEl.textContent = 'Erreur de chargement des promotions.';
@@ -122,8 +144,10 @@
           try {
             const r = await fetch(`/api/reverse-geo?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
             const geo = await r.json();
+            detectedCity = geo.city || '';
+            detectedCountry = geo.country || '';
             if (geo.postcode) postalEl.value = geo.postcode;
-            statusEl.textContent = `Zone detectee : ${geo.city}${geo.postcode ? ' (' + geo.postcode + ')' : ''}`;
+            statusEl.textContent = `Zone detectee : ${detectedCity}${geo.postcode ? ' (' + geo.postcode + ')' : ''}`;
             await loadPromos();
           } catch {
             statusEl.textContent = 'Position detectee, saisis un code postal si besoin.';
@@ -136,7 +160,10 @@
     });
 
     filterEl.addEventListener('change', renderCards);
-    findBtn.addEventListener('click', loadPromos);
+    findBtn.addEventListener('click', () => {
+      detectedCountry = '';
+      loadPromos();
+    });
     loadPromos();
   </script>
 </body>
