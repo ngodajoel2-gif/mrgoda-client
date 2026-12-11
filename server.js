@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 3000;
 app.disable('x-powered-by');
 app.use(express.static(path.join(__dirname, 'public')));
 
+const storeAddressCache = new Map();
+
 app.get('/health', (_req, res) => {
   res.status(200).json({ ok: true });
 });
@@ -38,60 +40,90 @@ function parsePriceValue(rawPrice) {
   return Number.isFinite(val) && val > 0 ? val : Number.POSITIVE_INFINITY;
 }
 
-function isDirectProductLink(urlStr) {
-  if (!urlStr || typeof urlStr !== 'string') return false;
+async function getAreaCoords(postal, city) {
+  const queryText = [postal, city].filter(Boolean).join(' ').trim() || 'H2X1Y4';
+  const cacheKey = `coords:${queryText.toLowerCase()}`;
+  if (storeAddressCache.has(cacheKey)) return storeAddressCache.get(cacheKey);
+
   try {
-    const u = new URL(urlStr);
-    if (!['http:', 'https:'].includes(u.protocol)) return false;
-    const host = u.hostname.toLowerCase();
-    if (host.includes('google.') || host.includes('bing.') || host.includes('yahoo.')) return false;
-    return true;
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(queryText)}`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'MRGODA-Express/1.0 (contact@mrgoda.trade)' }
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const coords = {
+      lat: Number(rows[0].lat),
+      lon: Number(rows[0].lon),
+      label: rows[0].display_name || queryText
+    };
+    if (!Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) return null;
+    storeAddressCache.set(cacheKey, coords);
+    return coords;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function buildMerchantProductUrl(merchant, productName, itemUrl) {
-  if (isDirectProductLink(itemUrl)) {
-    return itemUrl;
-  }
+async function findNearbyStores(lat, lon) {
+  const cacheKey = `stores:${lat.toFixed(2)}:${lon.toFixed(2)}`;
+  if (storeAddressCache.has(cacheKey)) return storeAddressCache.get(cacheKey);
 
-  const m = String(merchant || '').toLowerCase().trim();
-  const q = encodeURIComponent(String(productName || '').trim());
+  const query = `
+[out:json][timeout:12];
+(
+  node["shop"="supermarket"](around:8000,${lat},${lon});
+  way["shop"="supermarket"](around:8000,${lat},${lon});
+  node["shop"="convenience"](around:5000,${lat},${lon});
+);
+out center tags 80;
+`.trim();
 
-  const knownRoutes = [
-    { match: 'super c', url: `https://www.superc.ca/recherche?filter=${q}` },
-    { match: 'maxi', url: `https://www.maxi.ca/search?search-bar=${q}` },
-    { match: 'iga', url: `https://www.iga.net/fr/search?q=${q}` },
-    { match: 'metro', url: `https://www.metro.ca/epicerie-en-ligne/recherche?filter=${q}` },
-    { match: 'walmart', url: `https://www.walmart.ca/search?q=${q}` },
-    { match: 'costco', url: `https://www.costco.ca/CatalogSearch?keyword=${q}` },
-    { match: 'provigo', url: `https://www.provigo.ca/search?search-bar=${q}` },
-    { match: 'jean coutu', url: `https://www.jeancoutu.com/recherche/?q=${q}` },
-    { match: 'pharmaprix', url: `https://www.pharmaprix.ca/Shop/search?q=${q}` },
-    { match: 'loblaws', url: `https://www.loblaws.ca/search?search-bar=${q}` },
-    { match: 'no frills', url: `https://www.nofrills.ca/search?search-bar=${q}` },
-    { match: 'sobeys', url: `https://www.sobeys.com/?s=${q}` },
-    { match: 'safeway', url: `https://www.safeway.ca/search?q=${q}` },
-    { match: 'target', url: `https://www.target.com/s?searchTerm=${q}` },
-    { match: 'kroger', url: `https://www.kroger.com/search?query=${q}` }
-  ];
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'MRGODA-Express/1.0 (contact@mrgoda.trade)'
+      },
+      body: `data=${encodeURIComponent(query)}`
+    });
+    if (!r.ok) return [];
+    const data = await r.json();
+    const stores = [];
 
-  for (const route of knownRoutes) {
-    if (m.includes(route.match)) {
-      return route.url;
+    for (const el of (data.elements || [])) {
+      const tags = el.tags || {};
+      const name = (tags.name || tags.brand || '').trim();
+      const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ').trim();
+      const locality = (tags['addr:city'] || tags['addr:suburb'] || '').trim();
+      const postcode = (tags['addr:postcode'] || '').trim();
+      const address = [street, locality, postcode].filter(Boolean).join(', ');
+      if (name && address) {
+        stores.push({ name: name.toLowerCase(), address });
+      }
     }
+
+    storeAddressCache.set(cacheKey, stores);
+    return stores;
+  } catch {
+    return [];
   }
+}
 
-  const slugDomain = m
-    .replace(/[^a-z0-9]+/g, '')
-    .trim();
-
-  if (slugDomain) {
-    return `https://www.${slugDomain}.com/search?q=${q}`;
+function resolveMerchantAddress(merchant, stores, fallbackCity, fallbackPostal) {
+  const m = String(merchant || '').toLowerCase().trim();
+  if (m && Array.isArray(stores) && stores.length) {
+    const tokens = m.split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+    const hit = stores.find((s) => {
+      if (s.name.includes(m) || m.includes(s.name)) return true;
+      return tokens.some((tok) => s.name.includes(tok));
+    });
+    if (hit) return hit.address;
   }
-
-  return `https://www.superc.ca/recherche?filter=${q}`;
+  const zone = [fallbackCity, fallbackPostal].filter(Boolean).join(', ');
+  return zone ? `Succursale locale — ${zone}` : 'Adresse en magasin';
 }
 
 app.get('/api/reverse-geo', async (req, res) => {
@@ -125,15 +157,16 @@ app.get('/api/promos', async (req, res) => {
   const q = String(req.query.q || 'poulet').trim().slice(0, 60);
   const locale = detectLocale(postal, country);
 
+  const coords = await getAreaCoords(postal, city);
+  const nearbyStores = coords ? await findNearbyStores(coords.lat, coords.lon) : [];
+
   if (!locale) {
     const locationLabel = city || postal || 'ma region';
     return res.json({
       supportedDirect: false,
       region: locationLabel,
       count: 0,
-      items: [],
-      fallbackSearchUrl: `https://www.superc.ca/recherche?filter=${encodeURIComponent(q)}`,
-      mapsSearchUrl: `https://www.openstreetmap.org/search?query=${encodeURIComponent(`supermarket ${locationLabel}`)}`
+      items: []
     });
   }
 
@@ -166,17 +199,17 @@ app.get('/api/promos', async (req, res) => {
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const productUrl = buildMerchantProductUrl(merchant, name, it.item_url || it.url || '');
+      const address = resolveMerchantAddress(merchant, nearbyStores, city, postal);
 
       items.push({
         name,
         merchant,
+        address,
         promoPrice,
         regularPrice,
         numericPrice,
         validTo: it.valid_to ? String(it.valid_to).slice(0, 10) : '',
-        image: it.clean_image_url || it.clipping_image_url || '',
-        url: productUrl
+        image: it.clean_image_url || it.clipping_image_url || ''
       });
     }
 
